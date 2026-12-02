@@ -39,7 +39,7 @@
     return e;
   }
   function rnd(i) { var x = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); }
-  function jarSize(level) { return STEP * level; }
+  function jarSize(level) { return STEP; }  // 단계마다 같은 크기 — 20개씩 (12-02 브루스)
   function fmt(n) { return Number(n).toLocaleString('en-US'); }
   var reduced = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
