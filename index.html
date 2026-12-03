@@ -331,6 +331,9 @@
   /* 세로 고정을 켠 채로 가로 보기 — 플레이어를 90도 돌려 화면을 채운다 */
   .lc-player.wide { position: fixed; z-index: 100; top: 50%; left: 50%; width: 100vh; width: 100dvh; height: 100vw; aspect-ratio: auto; margin: 0; border-radius: 0; transform: translate(-50%, -50%) rotate(90deg); }
   .lc-player.wide .lc-exit { display: block; }
+  /* 아이폰은 스크롤 상자 안의 fixed를 상자 크기로 자른다 — 가로 보기 동안 상자를 풀고 머리줄을 숨긴다 */
+  #screen-lecture.wide-on .header { display: none; }
+  #screen-lecture.wide-on .content { overflow: visible; -webkit-overflow-scrolling: auto; }
   .lc-list { display: flex; flex-direction: column; gap: 6px; padding-bottom: 24px; }
   .lc-item { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; text-align: left; border: none; background: var(--card); border-radius: 10px; padding: 11px 12px; font-family: inherit; font-size: 14px; color: var(--ink); }
   .lc-item.on { outline: 2px solid var(--ink); }
@@ -1093,7 +1096,7 @@
 
 <script src="coinjar.js"></script>
 <script>
-const APP_VERSION = 'v0.2.2';
+const APP_VERSION = 'v0.2.3';
 // [v0.1.16] 나인구 무작위 원칙(PRINCIPLES)은 뺐다 — 「말 거울」(mirror.json)의 오늘의 말로 바꿈
 
 const COOLDOWN_PRINCIPLE = "복구 심리가 조금이라도 생겼다고 느껴지면 즉시 차트를 끄고 휴식한다.";
@@ -1281,10 +1284,12 @@ function playLecture(id) {
 }
 function toggleWide(on) {
   document.getElementById('lc-player').classList.toggle('wide', on);
+  document.getElementById('screen-lecture').classList.toggle('wide-on', on);
 }
 function stopLecture() {
   const p = document.getElementById('lc-player');
   if (p) p.classList.remove('wide');
+  document.getElementById('screen-lecture').classList.remove('wide-on');
   const f = document.getElementById('lc-frame');
   if (f && f.getAttribute('src')) f.removeAttribute('src');
 }
