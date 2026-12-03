@@ -332,6 +332,16 @@
   .gt-row { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 max(24px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
   .gt-word { background: none; border: none; padding: 12px 0; font-family: inherit; font-size: 17px; font-weight: 600; letter-spacing: 0.06em; color: #fff; text-shadow: 0 1px 10px rgba(0,0,0,0.45); border-bottom: 1px solid rgba(255,255,255,0.7); border-radius: 0; }
   .gt-ring { position: absolute; width: 78px; height: 78px; margin: -39px 0 0 -39px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.85); background: rgba(255,255,255,0.08); color: #fff; font-family: inherit; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-shadow: 0 1px 6px rgba(0,0,0,0.5); padding: 0; }
+  /* 잠금: 두 자리 수 9개 중 제일 큰 수 — 5초 */
+  .gt-lock { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.38); padding: 0 24px; }
+  .gt-lock-box { width: 100%; max-width: 320px; }
+  .gt-lock-bar { height: 3px; background: rgba(255,255,255,0.25); border-radius: 2px; overflow: hidden; margin-bottom: 18px; }
+  .gt-lock-bar i { display: block; height: 100%; width: 100%; background: #fff; transform-origin: left; }
+  .gt-lock-bar i.run { animation: gtCount 5s linear forwards; }
+  @keyframes gtCount { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+  .gt-lock-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .gt-lock-grid button { aspect-ratio: 1; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.8); background: rgba(255,255,255,0.12); color: #fff; font-family: inherit; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 8px rgba(0,0,0,0.5); padding: 0; }
+  .gt-lock-grid button:active { background: rgba(255,255,255,0.35); }
   @media (prefers-reduced-motion: reduce) { .gt-photo.on { animation: none; } }
   .lc-player { position: sticky; top: 0; z-index: 2; }
   .lc-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 2px 8px; }
@@ -362,8 +372,14 @@
   <div class="gt-ui" id="gt-ui">
     <button id="idiot-box" class="gt-ring" onclick="openIdiotBox()" aria-label="idiot box, 유튜브로">idiot box</button>
     <div class="gt-row">
-      <button class="gt-word" onclick="openLecture()">99-LECTURE</button>
-      <button class="gt-word" onclick="goto('screen-home')">B.principle</button>
+      <button class="gt-word" onclick="openLock('lecture')">99-LECTURE</button>
+      <button class="gt-word" onclick="openLock('home')">B.principle</button>
+    </div>
+  </div>
+  <div class="gt-lock hidden" id="gt-lock">
+    <div class="gt-lock-box">
+      <div class="gt-lock-bar"><i id="gt-lock-fill"></i></div>
+      <div class="gt-lock-grid" id="gt-lock-grid"></div>
     </div>
   </div>
 </div>
@@ -1112,7 +1128,7 @@
 
 <script src="coinjar.js"></script>
 <script>
-const APP_VERSION = 'v0.3.0';
+const APP_VERSION = 'v0.3.1';
 // [v0.1.16] 나인구 무작위 원칙(PRINCIPLES)은 뺐다 — 「말 거울」(mirror.json)의 오늘의 말로 바꿈
 
 const COOLDOWN_PRINCIPLE = "복구 심리가 조금이라도 생겼다고 느껴지면 즉시 차트를 끄고 휴식한다.";
@@ -1571,12 +1587,13 @@ function placeIdiotBox() {
 
 // [v0.3.0] 대문 사진 — 멘탈 앨범(물·초록·하늘)에서 지난번과 다른 한 장
 const GATE_PHOTOS = 9;
-let gateTimer = null;
+let gateTimer = null, lockTimer = null;
 function renderGate() {
   const photo = document.getElementById('gt-photo');
   const ui = document.getElementById('gt-ui');
   photo.classList.remove('on'); ui.classList.remove('on');
-  clearTimeout(gateTimer);
+  clearTimeout(gateTimer); clearTimeout(lockTimer);
+  document.getElementById('gt-lock').classList.add('hidden');
   let last = 0;
   try { last = +localStorage.getItem('lc_gate_last') || 0; } catch (e) {}
   let n = 1 + Math.floor(Math.random() * GATE_PHOTOS);
@@ -1593,6 +1610,34 @@ function renderGate() {
   img.src = url;
   // 사진을 3초 본 뒤에 갈 곳이 떠오른다
   gateTimer = setTimeout(() => ui.classList.add('on'), 3000);
+}
+
+// [v0.3.1] 잠금 — 두 자리 수 9개(3x3) 중 제일 큰 수를 5초 안에. 틀리거나 늦으면 대문 처음으로(사진도 바뀜)
+function openLock(target) {
+  const nums = new Set();
+  while (nums.size < 9) nums.add(10 + Math.floor(Math.random() * 90));
+  const list = [...nums];
+  const max = Math.max(...list);
+  const grid = document.getElementById('gt-lock-grid');
+  grid.innerHTML = '';
+  list.forEach(n => {
+    const b = document.createElement('button');
+    b.textContent = n;
+    b.onclick = () => closeLock(n === max ? target : null);
+    grid.appendChild(b);
+  });
+  const fill = document.getElementById('gt-lock-fill');
+  fill.classList.remove('run'); void fill.offsetWidth; fill.classList.add('run');
+  document.getElementById('gt-lock').classList.remove('hidden');
+  clearTimeout(lockTimer);
+  lockTimer = setTimeout(() => closeLock(null), 5000);
+}
+function closeLock(target) {
+  clearTimeout(lockTimer);
+  document.getElementById('gt-lock').classList.add('hidden');
+  if (target === 'lecture') openLecture();
+  else if (target === 'home') goto('screen-home');
+  else renderGate();
 }
 
 function launchBitget() {
