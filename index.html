@@ -323,7 +323,14 @@
   .lc-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   #screen-home { position: relative; }
   .ib-dot { position: absolute; z-index: 5; width: 58px; height: 58px; border-radius: 50%; border: 1.5px solid var(--ink-3); background: var(--card); color: var(--ink-3); font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1.1; padding: 0; opacity: 0.85; }
-  .lc-help { font-size: 13px; color: var(--ink-3); margin-top: 12px; line-height: 1.5; }
+  .lc-player { position: sticky; top: 0; z-index: 2; }
+  .lc-now { font-size: 14px; font-weight: 700; margin: 12px 2px 8px; color: var(--ink); }
+  .lc-list { display: flex; flex-direction: column; gap: 6px; padding-bottom: 24px; }
+  .lc-item { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; text-align: left; border: none; background: var(--card); border-radius: 10px; padding: 11px 12px; font-family: inherit; font-size: 14px; color: var(--ink); }
+  .lc-item.on { outline: 2px solid var(--ink); }
+  .lc-item .n { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .lc-item .d { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lc-item .s { display: block; font-size: 12px; color: var(--ink-3); margin-top: 2px; }
 </style>
 </head>
 <body>
@@ -813,7 +820,8 @@
   <div class="content">
     <div id="lc-tabs" class="rl-tabs hidden" role="tablist"></div>
     <div class="lc-player"><iframe id="lc-frame" title="강의" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-    <p class="lc-help">오른쪽 위 목록 버튼(≡)으로 강의를 골라요. 영상이 끝나도 내 채널 영상만 나와요.</p>
+    <div id="lc-now" class="lc-now"></div>
+    <div id="lc-list" class="lc-list"></div>
   </div>
 </div>
 
@@ -1079,7 +1087,7 @@
 
 <script src="coinjar.js"></script>
 <script>
-const APP_VERSION = 'v0.2.0';
+const APP_VERSION = 'v0.2.1';
 // [v0.1.16] 나인구 무작위 원칙(PRINCIPLES)은 뺐다 — 「말 거울」(mirror.json)의 오늘의 말로 바꿈
 
 const COOLDOWN_PRINCIPLE = "복구 심리가 조금이라도 생겼다고 느껴지면 즉시 차트를 끄고 휴식한다.";
@@ -1211,26 +1219,59 @@ function goto(id, pushHistory = true) {
   if (id !== 'screen-lecture') stopLecture();
 }
 
-// 99-LECTURE — 플레이리스트를 늘리면 여기에 한 줄씩 넣는다
-const LECTURES = [
-  { name: '나인구 강의', list: 'PLcWuv6Jr9eDcbre3d07RouemCpry5xgHa' },
-];
+// 99-LECTURE — 목록은 lectures.json (유튜브가 플레이리스트째 끼워 넣기를 막아서 영상 하나씩 재생)
+let LECTURES = [];
 let lectureIdx = 0;
-function openLecture() {
+let lectureVid = null;
+function lcLabel(title) {
+  const m = title.match(/(\d{4})(\d{2})(\d{2}) \d{6} (.*)$/);
+  return m ? { main: m[4], sub: `${m[1]}-${m[2]}-${m[3]}` } : { main: title, sub: '' };
+}
+async function openLecture() {
+  if (!document.getElementById('screen-lecture').classList.contains('active')) goto('screen-lecture');
+  if (!LECTURES.length) {
+    try { LECTURES = await (await fetch('lectures.json', { cache: 'no-cache' })).json(); }
+    catch (e) { document.getElementById('lc-now').textContent = '목록을 못 불러왔어요. 인터넷 연결을 확인해 주세요.'; return; }
+  }
   const tabs = document.getElementById('lc-tabs');
   tabs.classList.toggle('hidden', LECTURES.length < 2);
   tabs.innerHTML = '';
+  tabs.style.gridTemplateColumns = `repeat(${Math.min(LECTURES.length, 3)}, 1fr)`;
   LECTURES.forEach((l, i) => {
     const b = document.createElement('button');
     b.className = 'rl-tab' + (i === lectureIdx ? ' on' : '');
     b.textContent = l.name;
-    b.onclick = () => { lectureIdx = i; openLecture(); };
+    b.onclick = () => { lectureIdx = i; lectureVid = null; openLecture(); };
     tabs.appendChild(b);
   });
-  tabs.style.gridTemplateColumns = `repeat(${Math.min(LECTURES.length, 3)}, 1fr)`;
+  const pl = LECTURES[lectureIdx];
+  let last = null;
+  try { last = localStorage.getItem('lc-last-' + pl.list); } catch (e) {}
+  const start = lectureVid || (pl.videos.some(v => v.id === last) ? last : pl.videos[0].id);
+  playLecture(start);
+}
+function playLecture(id) {
+  const pl = LECTURES[lectureIdx];
+  lectureVid = id;
+  try { localStorage.setItem('lc-last-' + pl.list, id); } catch (e) {}
   document.getElementById('lc-frame').src =
-    `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(LECTURES[lectureIdx].list)}&rel=0&playsinline=1`;
-  if (!document.getElementById('screen-lecture').classList.contains('active')) goto('screen-lecture');
+    `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?rel=0&playsinline=1`;
+  const v = pl.videos.find(x => x.id === id);
+  document.getElementById('lc-now').textContent = v ? `${pl.name} · ${pl.videos.indexOf(v) + 1}/${pl.videos.length}` : pl.name;
+  const list = document.getElementById('lc-list');
+  list.innerHTML = '';
+  pl.videos.forEach((x, i) => {
+    const b = document.createElement('button');
+    b.className = 'lc-item' + (x.id === id ? ' on' : '');
+    const lb = lcLabel(x.title);
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = i + 1;
+    const t = document.createElement('span'); t.textContent = lb.main;
+    if (lb.sub) { const s = document.createElement('span'); s.className = 's'; s.textContent = lb.sub; t.appendChild(s); }
+    const d = document.createElement('span'); d.className = 'd'; d.textContent = x.dur;
+    b.append(n, t, d);
+    b.onclick = () => { playLecture(x.id); document.querySelector('#screen-lecture .content').scrollTop = 0; };
+    list.appendChild(b);
+  });
 }
 function stopLecture() {
   const f = document.getElementById('lc-frame');
