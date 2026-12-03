@@ -347,7 +347,7 @@
   .lc-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 2px 8px; }
   .lc-now { font-size: 14px; font-weight: 700; color: var(--ink); }
   .lc-wide-btn { border: 1.5px solid var(--ink); background: transparent; color: var(--ink); border-radius: 999px; padding: 7px 14px; font-family: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; }
-  .lc-exit { display: none; position: absolute; z-index: 3; right: 10px; top: 50%; margin-top: -20px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(0,0,0,0.55); color: #fff; font-size: 18px; }
+  .lc-exit { display: none; position: absolute; z-index: 3; left: 10px; top: 64px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(0,0,0,0.55); color: #fff; font-size: 18px; }
   /* 세로 고정을 켠 채로 가로 보기 — 플레이어를 90도 돌려 화면을 채운다 */
   .lc-player.wide { position: fixed; z-index: 100; top: 50%; left: 50%; width: 100vh; width: 100dvh; height: 100vw; aspect-ratio: auto; margin: 0; border-radius: 0; transform: translate(-50%, -50%) rotate(90deg); }
   .lc-player.wide .lc-exit { display: block; }
@@ -1128,7 +1128,7 @@
 
 <script src="coinjar.js"></script>
 <script>
-const APP_VERSION = 'v0.3.3';
+const APP_VERSION = 'v0.3.4';
 // [v0.1.16] 나인구 무작위 원칙(PRINCIPLES)은 뺐다 — 「말 거울」(mirror.json)의 오늘의 말로 바꿈
 
 const COOLDOWN_PRINCIPLE = "복구 심리가 조금이라도 생겼다고 느껴지면 즉시 차트를 끄고 휴식한다.";
