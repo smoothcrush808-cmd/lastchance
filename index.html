@@ -319,6 +319,9 @@
     font-size: 14px; font-weight: 600; text-align: center; line-height: 1.45; }
   .cj-pop-close { margin-top: 22px; font-size: 12px; color: var(--ink-3); letter-spacing: 0.04em; }
   ::-webkit-scrollbar { display: none; }
+  .lc-player { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden; margin-top: 12px; }
+  .lc-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .lc-help { font-size: 13px; color: var(--ink-3); margin-top: 12px; line-height: 1.5; }
 </style>
 </head>
 <body>
@@ -339,7 +342,13 @@
     </div>
     <div id="mirror-card" class="mr-card hidden"></div>
     <div id="status-area"></div>
-    <div class="section-label">매매 시작</div>
+    <div class="section-label">공부</div>
+    <div class="purpose-card" onclick="openLecture()">
+      <div class="purpose-card-title"><span>99-LECTURE</span><span class="arrow">→</span></div>
+      <div class="purpose-card-desc">나인구 강의. 추천 영상 없이 내 플레이리스트만.</div>
+    </div>
+
+    <div class="section-label" style="margin-top: 20px;">매매 시작</div>
     <div class="purpose-card" onclick="startChecking()">
       <div class="purpose-card-title"><span>CHECKING</span><span class="arrow">→</span></div>
       <div class="purpose-card-desc">포지션 확인 · 차트 확인.</div>
@@ -789,6 +798,19 @@
   </div>
 </div>
 
+<div id="screen-lecture" class="screen">
+  <div class="header">
+    <button class="header-back" onclick="goBack('screen-home')">←</button>
+    <div class="header-title">99-LECTURE</div>
+    <div class="header-placeholder"></div>
+  </div>
+  <div class="content">
+    <div id="lc-tabs" class="rl-tabs hidden" role="tablist"></div>
+    <div class="lc-player"><iframe id="lc-frame" title="강의" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+    <p class="lc-help">오른쪽 위 목록 버튼(≡)으로 강의를 골라요. 영상이 끝나도 내 채널 영상만 나와요.</p>
+  </div>
+</div>
+
 <div id="screen-rules" class="screen">
   <div class="header">
     <button class="header-back" onclick="goBack('screen-home')">←</button>
@@ -1047,7 +1069,7 @@
 
 <script src="coinjar.js"></script>
 <script>
-const APP_VERSION = 'v0.1.20';
+const APP_VERSION = 'v0.1.21';
 // [v0.1.16] 나인구 무작위 원칙(PRINCIPLES)은 뺐다 — 「말 거울」(mirror.json)의 오늘의 말로 바꿈
 
 const COOLDOWN_PRINCIPLE = "복구 심리가 조금이라도 생겼다고 느껴지면 즉시 차트를 끄고 휴식한다.";
@@ -1176,6 +1198,33 @@ function goto(id, pushHistory = true) {
   if (id === 'screen-log') renderLog();
   if (id === 'screen-settings') renderSettings();
   if (id === 'screen-cooldown') startCooldownTimer();
+  if (id !== 'screen-lecture') stopLecture();
+}
+
+// 99-LECTURE — 플레이리스트를 늘리면 여기에 한 줄씩 넣는다
+const LECTURES = [
+  { name: '나인구 강의', list: 'PLcWuv6Jr9eDcbre3d07RouemCpry5xgHa' },
+];
+let lectureIdx = 0;
+function openLecture() {
+  const tabs = document.getElementById('lc-tabs');
+  tabs.classList.toggle('hidden', LECTURES.length < 2);
+  tabs.innerHTML = '';
+  LECTURES.forEach((l, i) => {
+    const b = document.createElement('button');
+    b.className = 'rl-tab' + (i === lectureIdx ? ' on' : '');
+    b.textContent = l.name;
+    b.onclick = () => { lectureIdx = i; openLecture(); };
+    tabs.appendChild(b);
+  });
+  tabs.style.gridTemplateColumns = `repeat(${Math.min(LECTURES.length, 3)}, 1fr)`;
+  document.getElementById('lc-frame').src =
+    `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(LECTURES[lectureIdx].list)}&rel=0&playsinline=1`;
+  if (!document.getElementById('screen-lecture').classList.contains('active')) goto('screen-lecture');
+}
+function stopLecture() {
+  const f = document.getElementById('lc-frame');
+  if (f && f.getAttribute('src')) f.removeAttribute('src');
 }
 function goBack(fallback) {
   const prev = screenHistory.pop();
