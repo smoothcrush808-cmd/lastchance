@@ -321,6 +321,8 @@
   ::-webkit-scrollbar { display: none; }
   .lc-player { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden; margin-top: 12px; }
   .lc-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #screen-home { position: relative; }
+  .ib-dot { position: absolute; z-index: 5; width: 58px; height: 58px; border-radius: 50%; border: 1.5px solid var(--ink-3); background: var(--card); color: var(--ink-3); font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1.1; padding: 0; opacity: 0.85; }
   .lc-help { font-size: 13px; color: var(--ink-3); margin-top: 12px; line-height: 1.5; }
 </style>
 </head>
@@ -328,6 +330,7 @@
 <div class="app">
 
 <div id="screen-home" class="screen active">
+  <button id="idiot-box" class="ib-dot" onclick="openIdiotBox()" aria-label="idiot box — 유튜브로">idiot<br>box</button>
   <div class="header">
     <div class="header-placeholder"></div>
     <div class="header-title" id="home-header-title">LAST CHANCE</div>
@@ -348,6 +351,8 @@
       <div class="purpose-card-desc">나인구 강의. 추천 영상 없이 내 플레이리스트만.</div>
     </div>
 
+    <!-- v0.2.0: 뇌동매매 출입 기능은 졸업 — 지우지 않고 숨김 (JS가 카드 id를 찾음) -->
+    <div id="trade-gate" class="hidden">
     <div class="section-label" style="margin-top: 20px;">매매 시작</div>
     <div class="purpose-card" onclick="startChecking()">
       <div class="purpose-card-title"><span>CHECKING</span><span class="arrow">→</span></div>
@@ -366,6 +371,7 @@
     <div class="purpose-card" id="card-after-checking" onclick="startAfterChecking()">
       <div class="purpose-card-title"><span>AFTER CHECKING</span><span class="arrow">→</span></div>
       <div class="purpose-card-desc">포지션 변동 · 청산 결과 입력.</div>
+    </div>
     </div>
 
     <div style="margin-top: 20px; text-align: center;">
@@ -1023,6 +1029,10 @@
       <span class="setting-item-label">비트겟을 'LC통과' 단축어로 열기</span>
       <span class="setting-item-value" id="setting-shortcut">OFF</span>
     </div>
+    <div class="setting-item" onclick="toggleYtPass()">
+      <span class="setting-item-label">유튜브를 'IB통과' 단축어로 열기</span>
+      <span class="setting-item-value" id="setting-ytpass">OFF</span>
+    </div>
 
     <div class="section-label">옵시디언 연동</div>
     <div class="setting-item" onclick="exportMarkdownFile()">
@@ -1069,7 +1079,7 @@
 
 <script src="coinjar.js"></script>
 <script>
-const APP_VERSION = 'v0.1.21';
+const APP_VERSION = 'v0.2.0';
 // [v0.1.16] 나인구 무작위 원칙(PRINCIPLES)은 뺐다 — 「말 거울」(mirror.json)의 오늘의 말로 바꿈
 
 const COOLDOWN_PRINCIPLE = "복구 심리가 조금이라도 생겼다고 느껴지면 즉시 차트를 끄고 휴식한다.";
@@ -1234,6 +1244,7 @@ function goBack(fallback) {
 }
 
 function renderHome() {
+  placeIdiotBox();
   renderMirror();
   const s = getDailyStat();
   document.getElementById('home-header-title').textContent = `LAST CHANCE · ${APP_VERSION}`;
@@ -1465,6 +1476,24 @@ function toggleShortcutPass() {
   state.useShortcutPass = !state.useShortcutPass;
   saveState();
   renderSettings();
+}
+
+// [v0.2.0] idiot box — 유튜브 진입 방지턱. 단축어 ON이면 'IB통과' 경유 → 유튜브 자동화 무한 루프 방지
+const YT_PASS_URL = 'shortcuts://run-shortcut?name=' + encodeURIComponent('IB통과');
+function openIdiotBox() {
+  window.location.href = state.useYtPass ? YT_PASS_URL : 'youtube://';
+}
+function toggleYtPass() {
+  state.useYtPass = !state.useYtPass;
+  saveState();
+  renderSettings();
+}
+// 홈에 올 때마다 자리를 바꾼다 — 손이 길을 외우지 못하게
+function placeIdiotBox() {
+  const b = document.getElementById('idiot-box');
+  if (!b) return;
+  b.style.top = (18 + Math.random() * 68).toFixed(1) + '%';
+  b.style.left = (6 + Math.random() * 74).toFixed(1) + '%';
 }
 
 function launchBitget() {
@@ -1993,6 +2022,7 @@ function renderSettings() {
   document.getElementById('setting-seed').textContent = state.seed ? `$${state.seed.toLocaleString()}` : '미설정';
   document.getElementById('setting-risk').textContent = `${state.riskPct}%`;
   document.getElementById('setting-shortcut').textContent = state.useShortcutPass ? 'ON' : 'OFF';
+  document.getElementById('setting-ytpass').textContent = state.useYtPass ? 'ON' : 'OFF';
   document.getElementById('setting-coinjar-pop').textContent = state.coinJarPopup === false ? 'OFF' : 'ON';
   document.getElementById('version-display').textContent = `LAST CHANCE ${APP_VERSION}`;
 
