@@ -324,7 +324,13 @@
   #screen-home { position: relative; }
   .ib-dot { position: absolute; z-index: 5; width: 58px; height: 58px; border-radius: 50%; border: 1.5px solid var(--ink-3); background: var(--card); color: var(--ink-3); font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1.1; padding: 0; opacity: 0.85; }
   .lc-player { position: sticky; top: 0; z-index: 2; }
-  .lc-now { font-size: 14px; font-weight: 700; margin: 12px 2px 8px; color: var(--ink); }
+  .lc-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 2px 8px; }
+  .lc-now { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .lc-wide-btn { border: 1.5px solid var(--ink); background: transparent; color: var(--ink); border-radius: 999px; padding: 7px 14px; font-family: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .lc-exit { display: none; position: absolute; z-index: 3; left: 10px; bottom: 54px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(0,0,0,0.55); color: #fff; font-size: 18px; }
+  /* 세로 고정을 켠 채로 가로 보기 — 플레이어를 90도 돌려 화면을 채운다 */
+  .lc-player.wide { position: fixed; z-index: 100; top: 50%; left: 50%; width: 100vh; width: 100dvh; height: 100vw; aspect-ratio: auto; margin: 0; border-radius: 0; transform: translate(-50%, -50%) rotate(90deg); }
+  .lc-player.wide .lc-exit { display: block; }
   .lc-list { display: flex; flex-direction: column; gap: 6px; padding-bottom: 24px; }
   .lc-item { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; text-align: left; border: none; background: var(--card); border-radius: 10px; padding: 11px 12px; font-family: inherit; font-size: 14px; color: var(--ink); }
   .lc-item.on { outline: 2px solid var(--ink); }
@@ -819,8 +825,8 @@
   </div>
   <div class="content">
     <div id="lc-tabs" class="rl-tabs hidden" role="tablist"></div>
-    <div class="lc-player"><iframe id="lc-frame" title="강의" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-    <div id="lc-now" class="lc-now"></div>
+    <div class="lc-player" id="lc-player"><iframe id="lc-frame" title="강의" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><button class="lc-exit" onclick="toggleWide(false)" aria-label="가로 보기 끝내기">✕</button></div>
+    <div class="lc-bar"><div id="lc-now" class="lc-now"></div><button class="lc-wide-btn" onclick="toggleWide(true)">가로로 크게</button></div>
     <div id="lc-list" class="lc-list"></div>
   </div>
 </div>
@@ -1087,7 +1093,7 @@
 
 <script src="coinjar.js"></script>
 <script>
-const APP_VERSION = 'v0.2.1';
+const APP_VERSION = 'v0.2.2';
 // [v0.1.16] 나인구 무작위 원칙(PRINCIPLES)은 뺐다 — 「말 거울」(mirror.json)의 오늘의 말로 바꿈
 
 const COOLDOWN_PRINCIPLE = "복구 심리가 조금이라도 생겼다고 느껴지면 즉시 차트를 끄고 휴식한다.";
@@ -1273,7 +1279,12 @@ function playLecture(id) {
     list.appendChild(b);
   });
 }
+function toggleWide(on) {
+  document.getElementById('lc-player').classList.toggle('wide', on);
+}
 function stopLecture() {
+  const p = document.getElementById('lc-player');
+  if (p) p.classList.remove('wide');
   const f = document.getElementById('lc-frame');
   if (f && f.getAttribute('src')) f.removeAttribute('src');
 }
