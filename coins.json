@@ -1,13 +1,13 @@
 {
- "coins": 17,
+ "coins": 19,
  "level": 1,
  "jar": 20,
  "base": 1000,
  "started": "2026-11-16",
- "updated": 1796161149692,
+ "updated": 1796420295682,
  "last_day": {
-  "day": "2026-12-01",
-  "gain": 3,
+  "day": "2026-12-05",
+  "gain": 1,
   "emptied": false,
   "note": []
  },
