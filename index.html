@@ -361,6 +361,7 @@
   .lc-item.on { outline: 2px solid var(--ink); }
   .lc-item .n { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
   .lc-item .d { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lc-item .r { display: block; font-size: 11px; color: var(--ink); font-weight: 700; margin-top: 2px; text-align: right; }
   .lc-item .s { display: block; font-size: 12px; color: var(--ink-3); margin-top: 2px; }
 </style>
 </head>
@@ -1132,7 +1133,7 @@
 
 <script src="coinjar.js"></script>
 <script>
-const APP_VERSION = 'v0.3.7';
+const APP_VERSION = 'v0.3.8';
 // [v0.1.16] 나인구 무작위 원칙(PRINCIPLES)은 뺐다 — 「말 거울」(mirror.json)의 오늘의 말로 바꿈
 
 const COOLDOWN_PRINCIPLE = "복구 심리가 조금이라도 생겼다고 느껴지면 즉시 차트를 끄고 휴식한다.";
@@ -1296,12 +1297,54 @@ async function openLecture() {
   const start = lectureVid || (pl.videos.some(v => v.id === last) ? last : pl.videos[0].id);
   playLecture(start);
 }
-function playLecture(id) {
+// [v0.3.8] 이어 듣기 — 유튜브 플레이어에게 몇 초째인지 물어 영상마다 기억, 다시 열면 그 자리부터(3초 앞)
+let ytApi = null, ytPlayer = null;
+function loadYtApi() {
+  if (ytApi) return ytApi;
+  ytApi = new Promise(res => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { if (prev) prev(); res(true); };
+    const sc = document.createElement('script');
+    sc.src = 'https://www.youtube.com/iframe_api';
+    sc.onerror = () => res(false);
+    document.head.appendChild(sc);
+    setTimeout(() => res(false), 8000);
+  });
+  return ytApi;
+}
+function lcPos() { try { return JSON.parse(localStorage.getItem('lc-pos') || '{}'); } catch (e) { return {}; } }
+function lcSavePos() {
+  if (!ytPlayer || !lectureVid || typeof ytPlayer.getCurrentTime !== 'function') return;
+  let t = 0, d = 0;
+  try { t = ytPlayer.getCurrentTime() || 0; d = ytPlayer.getDuration() || 0; } catch (e) { return; }
+  if (t < 5) return;
+  const p = lcPos();
+  if (d && d - t < 30) delete p[lectureVid]; else p[lectureVid] = Math.floor(t);
+  try { localStorage.setItem('lc-pos', JSON.stringify(p)); } catch (e) {}
+  const it = document.querySelector(`.lc-item[data-id="${lectureVid}"] .r`);
+  if (it) it.textContent = p[lectureVid] ? lcClock(p[lectureVid]) + '부터' : '';
+}
+function lcClock(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+}
+setInterval(() => { if (document.getElementById('screen-lecture').classList.contains('active')) lcSavePos(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') lcSavePos(); });
+window.addEventListener('pagehide', lcSavePos);
+
+async function playLecture(id) {
   const pl = LECTURES[lectureIdx];
+  lcSavePos();
   lectureVid = id;
   try { localStorage.setItem('lc-last-' + pl.list, id); } catch (e) {}
-  document.getElementById('lc-frame').src =
-    `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?rel=0&playsinline=1`;
+  const start = Math.max(0, (lcPos()[id] || 0) - 3);
+  const frame = document.getElementById('lc-frame');
+  ytPlayer = null;
+  frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` + (start ? `&start=${start}` : '');
+  loadYtApi().then(ok => {
+    if (!ok || !window.YT || !YT.Player || lectureVid !== id) return;
+    ytPlayer = new YT.Player('lc-frame', { events: { onStateChange: e => { if (e.data === 2 || e.data === 0) lcSavePos(); } } });
+  });
   const v = pl.videos.find(x => x.id === id);
   document.getElementById('lc-now').textContent = v ? `${pl.name} · ${pl.videos.indexOf(v) + 1}/${pl.videos.length}` : pl.name;
   const list = document.getElementById('lc-list');
@@ -1314,6 +1357,10 @@ function playLecture(id) {
     const t = document.createElement('span'); t.textContent = lb.main;
     if (lb.sub) { const s = document.createElement('span'); s.className = 's'; s.textContent = lb.sub; t.appendChild(s); }
     const d = document.createElement('span'); d.className = 'd'; d.textContent = x.dur;
+    const pos = lcPos()[x.id];
+    const r = document.createElement('span'); r.className = 'r'; r.textContent = pos ? lcClock(pos) + '부터' : '';
+    d.appendChild(r);
+    b.dataset.id = x.id;
     b.append(n, t, d);
     b.onclick = () => { playLecture(x.id); document.querySelector('#screen-lecture .content').scrollTop = 0; };
     list.appendChild(b);
@@ -1327,6 +1374,8 @@ function stopLecture() {
   const p = document.getElementById('lc-player');
   if (p) p.classList.remove('wide');
   document.getElementById('screen-lecture').classList.remove('wide-on');
+  lcSavePos();
+  ytPlayer = null;
   const f = document.getElementById('lc-frame');
   if (f && f.getAttribute('src')) f.removeAttribute('src');
 }
