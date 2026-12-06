@@ -331,6 +331,8 @@
   .gt-ui.on { opacity: 1; pointer-events: auto; }
   .gt-row { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 max(24px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
   .gt-word { background: none; border: none; padding: 12px 0; font-family: inherit; font-size: 17px; font-weight: 600; letter-spacing: 0.06em; color: #fff; text-shadow: 0 1px 10px rgba(0,0,0,0.45); border-bottom: 1px solid rgba(255,255,255,0.7); border-radius: 0; }
+  .gt-ui .gt-ring { opacity: 0; pointer-events: none; transition: opacity 1.2s ease; }
+  .gt-ui.on.ring-on .gt-ring { opacity: 1; pointer-events: auto; }  /* [v0.3.11] ⏳는 5초 — 강의·원칙보다 2초 늦게 */
   .gt-ring { position: absolute; width: 130px; height: 130px; margin: -65px 0 0 -65px; border: none; border-radius: 50%; background: none; font-size: 104px; line-height: 130px; padding: 0; filter: drop-shadow(0 4px 14px rgba(0,0,0,0.45)); }
   /* 잠금: 두 자리 수 9개 중 제일 큰 수 — 5초 */
   .gt-lock { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.38); padding: 0 24px; }
@@ -1143,7 +1145,7 @@
 
 <script src="coinjar.js"></script>
 <script>
-const APP_VERSION = 'v0.3.10';
+const APP_VERSION = 'v0.3.11';
 // [v0.1.16] 나인구 무작위 원칙(PRINCIPLES)은 뺐다 — 「말 거울」(mirror.json)의 오늘의 말로 바꿈
 
 const COOLDOWN_PRINCIPLE = "복구 심리가 조금이라도 생겼다고 느껴지면 즉시 차트를 끄고 휴식한다.";
@@ -1713,12 +1715,12 @@ function placeIdiotBox() {
 
 // [v0.3.0] 대문 사진 — 멘탈 앨범(물·초록·하늘)에서 지난번과 다른 한 장
 const GATE_PHOTOS = 9;
-let gateTimer = null, lockTimer = null;
+let gateTimer = null, lockTimer = null, ringTimer = null;
 function renderGate() {
   const photo = document.getElementById('gt-photo');
   const ui = document.getElementById('gt-ui');
-  photo.classList.remove('on'); ui.classList.remove('on');
-  clearTimeout(gateTimer); clearTimeout(lockTimer);
+  photo.classList.remove('on'); ui.classList.remove('on', 'ring-on');
+  clearTimeout(gateTimer); clearTimeout(lockTimer); clearTimeout(ringTimer);
   document.getElementById('gt-lock').classList.add('hidden');
   let last = 0;
   try { last = +localStorage.getItem('lc_gate_last') || 0; } catch (e) {}
@@ -1736,12 +1738,15 @@ function renderGate() {
   img.src = url;
   // 사진을 3초 본 뒤에 갈 곳이 떠오른다
   gateTimer = setTimeout(() => ui.classList.add('on'), 3000);
+  // [v0.3.11] 유튜브(⏳)만 5초 — 2초 더 기다리게
+  ringTimer = setTimeout(() => ui.classList.add('ring-on'), 5000);
 }
 
 // [v0.3.1] 잠금 — 두 자리 수 9개(3x3) 중 제일 큰 수를 5초 안에. 틀리거나 늦으면 대문 처음으로(사진도 바뀜)
 function openLock(target) {
   const yt = target === 'youtube';
-  document.getElementById('gt-ui').classList.remove('on');  // 뒤의 ⏳·글자가 비치지 않게
+  clearTimeout(ringTimer);
+  document.getElementById('gt-ui').classList.remove('on', 'ring-on');  // 뒤의 ⏳·글자가 비치지 않게
   ['gt-lock-q', 'gt-lock-foot'].forEach(id => document.getElementById(id).classList.toggle('hidden', !yt));
   document.getElementById('gt-lock-bar').classList.toggle('hidden', yt);
   clearTimeout(lockTimer);
