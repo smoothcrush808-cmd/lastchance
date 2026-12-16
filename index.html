@@ -351,6 +351,17 @@
   .lc-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 2px 8px; }
   .lc-now { font-size: 14px; font-weight: 700; color: var(--ink); }
   .lc-btns { display: flex; gap: 6px; }
+  /* [v0.3.14] 핵심 토막 — 10분 안팎으로 나눠 듣는다 */
+  .lc-pt-head { font-size: 13px; font-weight: 700; color: var(--ink); margin: 4px 2px 2px; }
+  .lc-pt-head small { font-size: 12px; font-weight: 400; color: var(--ink-3); margin-left: 6px; }
+  .lc-pts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+  .lc-pt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; border: 2px solid transparent; border-radius: 10px; background: var(--card); color: var(--ink); font-family: inherit; padding: 6px 2px; }
+  .lc-pt b { font-size: 15px; font-variant-numeric: tabular-nums; }
+  .lc-pt span { font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .lc-pt.on { border-color: var(--ink); }
+  .lc-pt.done { background: var(--ink); color: #FFF; }
+  .lc-pt.done span { color: #FFF; opacity: .7; }
+  .lc-dots { letter-spacing: 2px; color: var(--ink); }
   .lc-bm-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; color: var(--ink-3); margin: 4px 2px 2px; }
   .lc-bm-fold { border: none; background: none; font-family: inherit; font-size: 13px; font-weight: 700; color: var(--ink); padding: 10px 12px 10px 0; }  /* [v0.3.13] */
   .lc-bm-copy { border: none; background: none; font-family: inherit; font-size: 13px; font-weight: 700; color: var(--ink); text-decoration: underline; padding: 6px 2px; }
@@ -1151,7 +1162,7 @@
 
 <script src="coinjar.js"></script>
 <script>
-const APP_VERSION = 'v0.3.13';
+const APP_VERSION = 'v0.3.14';
 // [v0.1.16] 나인구 무작위 원칙(PRINCIPLES)은 뺐다 — 「말 거울」(mirror.json)의 오늘의 말로 바꿈
 
 const COOLDOWN_PRINCIPLE = "복구 심리가 조금이라도 생겼다고 느껴지면 즉시 차트를 끄고 휴식한다.";
@@ -1288,6 +1299,7 @@ function goto(id, pushHistory = true) {
 let LECTURES = [];
 let lectureIdx = 0;
 let lectureVid = null;
+let LC_PARTS = {};  // [v0.3.14] 영상 id → 핵심 토막 [[시작초, 끝초], …] (lecture_parts.json, 없는 강의는 예전처럼)
 function lcLabel(title) {
   const m = title.match(/(\d{4})(\d{2})(\d{2}) \d{6} (.*)$/);
   return m ? { main: m[4], sub: `${m[1]}-${m[2]}-${m[3]}` } : { main: title, sub: '' };
@@ -1297,6 +1309,7 @@ async function openLecture() {
   if (!LECTURES.length) {
     try { LECTURES = await (await fetch('lectures.json', { cache: 'no-cache' })).json(); }
     catch (e) { document.getElementById('lc-now').textContent = '목록을 못 불러왔어요. 인터넷 연결을 확인해 주세요.'; return; }
+    try { LC_PARTS = await (await fetch('lecture_parts.json', { cache: 'no-cache' })).json(); } catch (e) { LC_PARTS = {}; }
   }
   const tabs = document.getElementById('lc-tabs');
   tabs.classList.toggle('hidden', LECTURES.length < 2);
@@ -1340,13 +1353,55 @@ function lcSavePos() {
   if (d && d - t < 30) delete p[lectureVid]; else p[lectureVid] = Math.floor(t);
   try { localStorage.setItem('lc-pos', JSON.stringify(p)); } catch (e) {}
   const it = document.querySelector(`.lc-item[data-id="${lectureVid}"] .r`);
-  if (it) it.textContent = p[lectureVid] ? lcClock(p[lectureVid]) + '부터' : '';
+  if (it) it.textContent = lcFromLabel(lectureVid);
 }
 function lcClock(sec) {
   const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
 }
 setInterval(() => { if (document.getElementById('screen-lecture').classList.contains('active')) lcSavePos(); }, 5000);
+
+// [v0.3.14] 핵심 토막 — 3시간짜리도 들을 곳만 10분 안팎으로. 토막 끝에 닿으면 ✓ 표시하고 멈춘다(▶ 누르면 이어서)
+function lcDone() { try { return JSON.parse(localStorage.getItem('lc-done') || '{}'); } catch (e) { return {}; } }
+function lcIsDone(id, part) { return (lcDone()[id] || []).includes(part[0]); }
+// 그 강의를 누르면 어디서 시작하나 — 듣던 자리가 있으면 거기, 아니면 아직 안 들은 첫 토막
+function lcResume(id) {
+  const pos = lcPos()[id] || 0, parts = LC_PARTS[id] || [];
+  if (!parts.length) return pos;
+  const at = parts.find(([s, e]) => pos >= s && pos < e);
+  if (at && !lcIsDone(id, at)) return pos;
+  // 토막 밖을 2분 넘게 일부러 듣고 있었으면 그 자리를 지킨다
+  if (!at && pos > 120 && !parts.some(([s, e]) => pos >= e && pos < e + 120)) return pos;
+  return parts.some(x => !lcIsDone(id, x)) ? 0 : pos;
+}
+function lcStartAt(id) {
+  const pos = lcResume(id);
+  if (pos) return Math.max(0, pos - 3);
+  const next = (LC_PARTS[id] || []).find(x => !lcIsDone(id, x));
+  return next ? next[0] : 0;
+}
+function lcFromLabel(id) { const pos = lcResume(id); return pos ? lcClock(pos) + '부터' : ''; }
+let lcPrevT = null;
+setInterval(() => {
+  const parts = LC_PARTS[lectureVid];
+  if (!parts || !ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') { lcPrevT = null; return; }
+  let t = 0, st = -1;
+  try { t = ytPlayer.getCurrentTime() || 0; st = ytPlayer.getPlayerState(); } catch (e) { return; }
+  const prev = lcPrevT; lcPrevT = t;
+  if (prev === null || t <= prev || t - prev > 6) return;  // 건너뛴 것은 들은 게 아니다
+  const i = parts.findIndex(([s, e]) => prev < e && t >= e);
+  if (i < 0 || lcIsDone(lectureVid, parts[i])) { if (st === 1) lcMarkNow(t); return; }
+  const d = lcDone(); (d[lectureVid] = d[lectureVid] || []).push(parts[i][0]);
+  try { localStorage.setItem('lc-done', JSON.stringify(d)); } catch (e) {}
+  try { ytPlayer.pauseVideo(); } catch (e) {}
+  lcSavePos();
+  lcToast(`✓ ${i + 1}토막 끝 · ▶ 누르면 이어서`, 5000);
+  renderLectureList();
+}, 1000);
+// 지금 듣는 토막에 테두리
+function lcMarkNow(t) {
+  document.querySelectorAll('.lc-pt').forEach(b => b.classList.toggle('on', t >= +b.dataset.s && t < +b.dataset.e));
+}
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') lcSavePos(); });
 window.addEventListener('pagehide', lcSavePos);
 
@@ -1355,7 +1410,8 @@ async function playLecture(id, at) {
   lcSavePos();
   lectureVid = id;
   try { localStorage.setItem('lc-last-' + pl.list, id); } catch (e) {}
-  const start = at != null ? at : Math.max(0, (lcPos()[id] || 0) - 3);
+  const start = at != null ? at : lcStartAt(id);
+  lcPrevT = null;
   const frame = document.getElementById('lc-frame');
   ytPlayer = null;
   frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` + (start ? `&start=${start}` : '');
@@ -1387,10 +1443,10 @@ function lcAddMark(t, note) {
 }
 // [v0.3.12] 가로 보기 🔖 — 메모 창 없이 시각만. 화면에 「🔖 4:31」이 잠깐 뜬다
 let lcToastTimer = 0;
-function lcToast(text) {
+function lcToast(text, ms) {
   const el = document.getElementById('lc-toast');
   el.textContent = text; el.classList.add('on');
-  clearTimeout(lcToastTimer); lcToastTimer = setTimeout(() => el.classList.remove('on'), 1500);
+  clearTimeout(lcToastTimer); lcToastTimer = setTimeout(() => el.classList.remove('on'), ms || 1500);
 }
 function lcMarkQuick() {
   if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') { lcToast('영상을 먼저 재생해 주세요'); return; }
@@ -1412,6 +1468,7 @@ async function lcBmCopy(btn) {
   try { await navigator.clipboard.writeText(text); btn.textContent = '복사됨'; setTimeout(() => { btn.textContent = '복사'; }, 1500); }
   catch (e) { prompt('아래 글을 길게 눌러 복사하세요', text); }
 }
+function lcPartsMin(parts) { return Math.round(parts.reduce((a, [s, e]) => a + e - s, 0) / 60); }
 let lcBmOpen = null;  // [v0.3.13] 북마크를 펼쳐 둔 강의 id — 다른 강의를 고르면 저절로 접힌다
 function renderLectureList() {
   const pl = LECTURES[lectureIdx], id = lectureVid, bm = lcBm();
@@ -1420,6 +1477,24 @@ function renderLectureList() {
   document.getElementById('lc-now').textContent = v ? `${pl.name} · ${pl.videos.indexOf(v) + 1}/${pl.videos.length}` : pl.name;
   const list = document.getElementById('lc-list');
   list.innerHTML = '';
+  // [v0.3.14] 핵심 토막 버튼
+  const parts = v ? (LC_PARTS[id] || []) : [];
+  if (parts.length) {
+    const ph = document.createElement('div'); ph.className = 'lc-pt-head';
+    ph.textContent = `핵심 ${lcPartsMin(parts)}분 · ${parts.length}토막`;
+    const al = document.createElement('small'); al.textContent = `전체 ${v.dur}`; ph.appendChild(al);
+    const box = document.createElement('div'); box.className = 'lc-pts';
+    parts.forEach((x, i) => {
+      const b = document.createElement('button'), dn = lcIsDone(id, x); b.className = 'lc-pt' + (dn ? ' done' : '');
+      b.dataset.s = x[0]; b.dataset.e = x[1];
+      const m = document.createElement('b'); m.textContent = (dn ? '✓ ' : '') + Math.round((x[1] - x[0]) / 60) + '분';
+      const f = document.createElement('span'); f.textContent = lcClock(x[0]);
+      b.append(m, f); b.setAttribute('aria-label', `${i + 1}토막 ${lcClock(x[0])}부터${dn ? ' 들음' : ''}`);
+      b.onclick = () => lcJump(id, x[0]);
+      box.appendChild(b);
+    });
+    list.append(ph, box);
+  }
   // [v0.3.13] 북마크는 지금 고른 강의 것만, 접힌 한 줄로 — 전부 모아 두니 쌓일수록 강의 목록이 밀려났다
   const marks = v ? (bm[id] || []) : [];
   if (marks.length) {
@@ -1454,14 +1529,21 @@ function renderLectureList() {
     const lb = lcLabel(x.title);
     const n = document.createElement('span'); n.className = 'n'; n.textContent = i + 1;
     const t = document.createElement('span'); t.textContent = lb.main;
-    if (lb.sub || (bm[x.id] || []).length) {
+    const xp = LC_PARTS[x.id] || [];
+    if (lb.sub || xp.length || (bm[x.id] || []).length) {
       const s = document.createElement('span'); s.className = 's';
-      s.textContent = [lb.sub, (bm[x.id] || []).length ? `🔖${bm[x.id].length}` : ''].filter(Boolean).join(' · ');
+      if (xp.length) {
+        const dots = document.createElement('span'); dots.className = 'lc-dots';
+        dots.textContent = xp.map(y => lcIsDone(x.id, y) ? '●' : '○').join('');
+        s.appendChild(dots);
+      }
+      const rest = [lb.sub, (bm[x.id] || []).length ? `🔖${bm[x.id].length}` : ''].filter(Boolean).join(' · ');
+      if (rest) s.append((xp.length ? ' · ' : '') + rest);
       t.appendChild(s);
     }
-    const d = document.createElement('span'); d.className = 'd'; d.textContent = x.dur;
-    const pos = lcPos()[x.id];
-    const r = document.createElement('span'); r.className = 'r'; r.textContent = pos ? lcClock(pos) + '부터' : '';
+    // 핵심 토막이 있으면 전체 길이 대신 핵심 분만 — 3시간 49분이 먼저 보이면 엄두가 안 난다
+    const d = document.createElement('span'); d.className = 'd'; d.textContent = xp.length ? lcPartsMin(xp) + '분' : x.dur;
+    const r = document.createElement('span'); r.className = 'r'; r.textContent = lcFromLabel(x.id);
     d.appendChild(r);
     b.dataset.id = x.id;
     b.append(n, t, d);
